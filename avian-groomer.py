@@ -2,6 +2,7 @@
 # simple cleanup script, 2012-12-25 <greg@xiph.org>
 # 2018: updated by brianmct
 # 2022: updated by cdonnachie
+# 2024: updated by jwlionking
 import sys
 import operator
 from decimal import *
@@ -11,17 +12,17 @@ import argparse
 parser = argparse.ArgumentParser(description='This script generates transaction(s) to cleanup your wallet.\n'
 'It looks for the single addresses which have the most small confirmed payments made to them and merges\n'
 'all those payments, along with those for any addresses which are all tiny payments, to a single txout.\n'
-'It must connect to avian to inspect your wallet and to get fresh addresses to pay your coin to.')
+'It must connect to coin daemon to inspect your wallet and to get fresh addresses to pay your coin to.')
 parser.add_argument('rpc_server', type=str, help='Wallet RPC server info. '
                     'Example: http://user:password@127.0.0.1:7896')
 parser.add_argument('-i', '--max_amt_input', type=float, default=25,
-  help='The maximum input amount of a single transaction to consolidate (default: 25 AVN)')
+  help='The maximum input amount of a single transaction to consolidate (default: 25 coins)')
 parser.add_argument('-n', '--max_num_tx', type=int, default=500,
   help='The maximum number of transactions to consolidate at once. Lower this if you are getting a tx-size error (default: 500)')
 parser.add_argument('-o', '--max_amt_per_output', type=float, default=10000,
-  help='The maximum amount (in AVN) to send to a single output address (default: 10000 AVN)')
+  help='The maximum amount (in coins) to send to a single output address (default: 10000 coins)')
 parser.add_argument('-f', '--fee', type=float, default=0.001,
-  help='The amount of fees (in AVN) to use for the transaction')
+  help='The amount of fees (in coins) to use for the transaction')
 
 args = parser.parse_args()
 
@@ -29,7 +30,7 @@ try:
   b = AuthServiceProxy(args.rpc_server)
   b.getblockchaininfo()
 except:
-  print("Couldn't connect to avian")
+  print("Couldn't connect to coin daemon")
   exit(1)
 min_fee=Decimal(args.fee)
 
@@ -75,12 +76,12 @@ while True:
       txouts.append(txout)
   print('Creating tx from %d inputs of total value %s:'%(len(txouts),amt))
   for script in usescripts:
-    print('  Script %s has %d txins and %s AVN value.'%(script,scripts[script][2],str(scripts[script][1])))
+    print('  Script %s has %d txins and %s coins value.'%(script,scripts[script][2],str(scripts[script][1])))
 
   out={}
   na=amt-min_fee
-  #One new output per max_amt_per_output AVN of value to avoid consolidating too much value in too few addresses.
-  # But don't add an extra output if it would have less than args.max_amt_per_output AVN.
+  #One new output per max_amt_per_output coins of value to avoid consolidating too much value in too few addresses.
+  # But don't add an extra output if it would have less than args.max_amt_per_output coins.
   while na>0:
     amount=min(Decimal(args.max_amt_per_output),na)
     if ((na-amount)<10):
@@ -91,7 +92,7 @@ while True:
         out[addr]=float(0)
       out[addr]+=float(amount)
     na-=Decimal(str(float(amount)))
-  print('Paying %s AVN (%s fee) to:'%(sum([Decimal(str(out[k])) for k in out.keys()]),amt-sum([Decimal(str(out[k])) for k in out.keys()])))
+  print('Paying %s coins (%s fee) to:'%(sum([Decimal(str(out[k])) for k in out.keys()]),amt-sum([Decimal(str(out[k])) for k in out.keys()])))
   for o in out.keys():
     print('  %s %s'%(o,out[o]))
 
