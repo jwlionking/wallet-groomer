@@ -1,13 +1,14 @@
-# avian-wallet-groomer
-Collects small transactions in a QT wallet into larger ones. This tool has been updated for Avian, but should work on other coins using a BTC-forked QT wallet.
+# wallet-groomer
+Collects small transactions in a QT wallet into larger ones. This tool has been updated with a menu and should work on coins using a BTC-forked QT wallet.
 
 ## Requirements:
 
 This tool only works with Python 3. You will need to install the `bitcoinrpc` Python package. This can be done using `pip` by:
 
-`sudo pip3 install python-bitcoinrpc`
+`sudo pip3 install python-bitcoinrpc` (Linux)
+`python -m pip install python-bitcoinrpc` (Windows)
 
-You will also need to set up your QT wallet to start a RPC server, since this is how the tool interacts with the wallet. You can do so by editing your `avian.conf` file. Feel free to edit the user/pass/port.
+You will also need to set up your QT wallet to start a RPC server, since this is how the tool interacts with the wallet. You can do so by editing your `coin.conf` file. Feel free to edit the user/pass/port.
 
 ```
 rpcuser=user
@@ -27,9 +28,9 @@ Replace `password` with your wallet password. `300` is the number of seconds the
 
 You should be able to simply run:
 
-`python groomer.py "http://user:password@127.0.0.1:7896"`
+`python coin-groomer.py`
 
-(replace the user, password, and port if you've changed it from the `avian.conf` example above)
+(replace the user, password, and port if you've changed it from the `coin.conf` example above)
 
 ## Optional Arguments
 
