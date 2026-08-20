@@ -1,67 +1,73 @@
 # wallet-groomer
-Collects small transactions in a QT wallet into larger ones. This tool has been updated with a menu and should work on coins using a BTC-forked QT wallet.
 
-## Requirements:
+Collects small confirmed UTXOs in a BTC-fork QT wallet and merges them into
+fewer outputs. Dry-run by default. Nothing is broadcast unless you pass
+`--broadcast`.
 
-This tool only works with Python 3. You will need to install the `bitcoinrpc` Python package. This can be done using `pip` by:
+This is the v2 rewrite of the 2024 script. The old version counted mixed
+addresses wrong, rounded amounts through `float()`, and sent transactions in a
+tight loop with no prompt.
 
-`sudo pip3 install python-bitcoinrpc` (Linux)
-`python -m pip install python-bitcoinrpc` (Windows)
+## Install
 
-You will also need to set up your QT wallet to start a RPC server, since this is how the tool interacts with the wallet. You can do so by editing your `coin.conf` file. Feel free to edit the user/pass/port.
+```
+python3 -m pip install -r requirements.txt
+```
+
+Enable RPC in `coin.conf` (Avian defaults shown):
 
 ```
 rpcuser=user
-rpcpassword=password
+rpcpassword=a-long-secret
 rpcallowip=127.0.0.1
 rpcport=7896
 server=1
 ```
 
-## Usage:
+Do not expose `rpcport` past localhost.
 
-First, you will need to unlock your wallet. You can do this in the Debug Console by typing:
-
-`walletpassphrase password 300`
-
-Replace `password` with your wallet password. `300` is the number of seconds the wallet should stay unlocked for; you will need to finish running the tool within that time (feel free to change it if you'd like).
-
-You should be able to simply run:
-
-`python coin-groomer.py`
-
-(replace the user, password, and port if you've changed it from the `coin.conf` example above)
-
-## Optional Arguments
-
-Normally, there should be no need to use any of the optional arguments. If you're having trouble with the tool, you can run `python groomer.py -h` to get the help page:
+## Usage
 
 ```
-usage: groomer.py [-h] [-i MAX_AMT_INPUT] [-n MAX_NUM_TX]
-                  [-o MAX_AMT_PER_OUTPUT] [-f FEE]
-                  rpc_server
+# Plan only — prints the consolidation, does not touch the wallet
+python3 coin-groomer.py --rpc-port 7896 --ticker AVN
 
-This script generates transaction(s) to cleanup your wallet. It looks for the
-single addresses which have the most small confirmed payments made to them and
-merges all those payments, along with those for any addresses which are all
-tiny payments, to a single txout. It must connect to raven to inspect your
-wallet and to get fresh addresses to pay your coin to.
+# Unlock + actually send
+python3 coin-groomer.py --broadcast --passphrase "wallet-pass" --rpc-port 7896
 
-positional arguments:
-  rpc_server            Wallet RPC server info. Example:
-                        http://user:password@127.0.0.1:7896
-
-optional arguments:
-  -h, --help            show this help message and exit
-  -i MAX_AMT_INPUT, --max_amt_input MAX_AMT_INPUT
-                        The maximum input amount of a single transaction to
-                        consolidate (default: 25 AVN)
-  -n MAX_NUM_TX, --max_num_tx MAX_NUM_TX
-                        The maximum number of transactions to consolidate at
-                        once. Lower this if you are getting a tx-size error
-                        (default: 500)
-  -o MAX_AMT_PER_OUTPUT, --max_amt_per_output MAX_AMT_PER_OUTPUT
-                        The maximum amount (in AVN) to send to a single output
-                        address (default: 10000 AVN)
-  -f FEE, --fee FEE     The amount of fees (in AVN) to use for the transaction
+# Keep going after each send (wait for 1 confirmation yourself or --wait)
+python3 coin-groomer.py --broadcast --loop --wait 30 --max-inputs 200
 ```
+
+Environment overrides: `RPCUSER`, `RPCPASSWORD`, `RPCHOST`, `RPCPORT`,
+`RPCURL`, `WALLET_PASSPHRASE`.
+
+### Useful flags
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--max-input` | 25 | UTXOs this large are not treated as "small" |
+| `--min-conf` | 6 | Skip younger coins (the 2024 script used 100) |
+| `--max-inputs` | 200 | Cap per transaction (lower if you hit tx-size) |
+| `--fee` | 0.001 | Flat fee floor |
+| `--sat-per-vbyte` | 0 | If set, fee is max(flat, vbytes × rate) |
+| `--include-large` / `--no-include-large` | include | Sweep large UTXOs on the chosen address |
+| `--fold-dust` / `--no-fold-dust` | fold | Merge dust-only addresses into the same tx |
+
+Windows: `cleanup_wallet.bat` now just calls `coin-groomer.py`. It does **not**
+silently install Python.
+
+## What changed in v2
+
+- Integer satoshi math (no `float()` round-trip)
+- Correct small/total UTXO counts
+- Dry-run default; `--broadcast` is explicit
+- Empty wallet no longer crashes
+- `signrawtransactionwithwallet` with fallback to `signrawtransaction`
+- RPC passwords are URL-encoded
+- CI builds `coin-groomer.py` (it used to look for `avian-groomer.py`)
+
+## Safety
+
+This tool creates raw transactions against a local daemon. Review the printed
+plan. Keep `rpcallowip=127.0.0.1`. Never put RPC credentials in a public gist.
